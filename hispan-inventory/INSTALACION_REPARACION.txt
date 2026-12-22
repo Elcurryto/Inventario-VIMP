@@ -1,0 +1,104 @@
+HISPANIA INVENTORY v1.1.1 — INSTALACIÓN DE REPARACIÓN
+
+1) Haz copia de seguridad de:
+   - resources/vimp_inventory/
+   - vimp.db (junto a server.cfg, salvo que hayas cambiado vimp_db)
+
+2) Sustituye la carpeta vimp_inventory por la de este ZIP.
+
+3) En server.cfg añade (cambia TU_LICENSE por tu licencia real):
+   ensure vimp_inventory
+   add_ace group.admin inventory.admin allow
+   add_principal identifier.license:TU_LICENSE group.admin
+
+   El add_ace concede el permiso al grupo, pero add_principal es lo que mete
+   tu jugador en ese grupo. Sin ambos, los comandos administrativos se rechazan.
+
+4) Opcional: ocultar HUD integrado:
+   setr vimp_builtin_ui off
+   setr vimp_game_hud off
+   setr vimp_ui_drops off
+
+   Atención: esto oculta HUD y elementos UI integrados; no desactiva el menú/
+   inventario de armas nativo de GTA VI. La API pública consultada no documenta
+   una opción para anular completamente ese menú.
+
+5) Reinicia el recurso o el servidor:
+   restart vimp_inventory
+
+COMANDOS (en chat):
+   /giveitem 12 water 5
+   /giveitem 12 weapon_pistol 1
+   /giveitem 12 ammo_pistol 60
+   /giveitem 12 cash 2500
+   /givemoney 12 2500
+   /deleteinventory 12
+   /inventorycheck 12
+   /inventoryhelp
+
+Desde consola del servidor se usan sin la barra:
+   giveitem 12 water 5
+   givemoney 12 2500
+
+IDs de armas dobles como weapon__pistol se normalizan a weapon_pistol.
+
+DIAGNÓSTICO:
+   /inventorycheck 12
+Muestra el número de items registrados, filas de inventario, efectivo y banco.
+Los errores internos de giveitem/givemoney se imprimen también en la consola.
+
+IMPORTANTE SOBRE ARMAS Y MUNICIÓN:
+- GiveWeaponToPed es el wrapper de VI:MP documentado para añadir un item de
+  arma al inventario de armas del juego. Acepta el hash JOAAT incluido en
+  shared/weapons.lua.
+- No se ejecuta al sincronizar cada actualización del inventario; solo cuando
+  se usa el item, para evitar solicitudes duplicadas.
+- La munición se puede entregar y guardar como item, pero la recarga está
+  desactivada hasta que se integre un native de munición confirmado para la
+  build exacta del servidor. No se descuentan balas falsamente.
+
+COMPATIBILIDAD:
+- Basado en la documentación pública VI:MP consultada el 21-12-2026.
+- Debe probarse en tu build/servidor real; no se ha ejecutado dentro de tu servidor.
+
+
+## Registro de fallos (v1.1.2)
+
+El recurso crea automáticamente `inventory-debug.log` en la carpeta raíz de `vimp_inventory`. Registra intentos y fallos de `/giveitem`, errores SQL y errores Lua/NUI del cliente que correspondan a este inventario. El archivo se limita aproximadamente a 450 KB para que no crezca sin control.
+
+Después de reproducir el problema, envía `resources/vimp_inventory/inventory-debug.log` (la ruta puede variar según la carpeta donde tengas los recursos). También puedes ejecutar `/inventorylog` como administrador para añadir una marca al registro. No hacen falta imágenes de los objetos para diagnosticar si el comando llega a insertar el item en la base de datos.
+
+
+VERSION 1.1.3 - CORRECCION ACE
+Se corrige la comprobacion de permisos: ahora consulta ambos helpers ACE disponibles y acepta el permiso si cualquiera confirma inventory.admin. El log registra ACE_CHECK con el resultado de cada comprobacion.
+
+
+## Armas (1.1.4)
+- Al usar un arma del inventario, GiveWeaponToPed añade el WEAPONSPEC y SetCurrentPedWeapon la selecciona en la mano.
+- Las armas que se cambian a equipar mediante playerWeaponChanged se registran automáticamente en el inventario si están en shared/items.lua.
+- Los eventos weaponDropped/weaponPickedUp de VI:MP también se capturan cuando el drop tiene un hash conocido.
+- Si el inventario está lleno o el arma no existe en el catálogo, se intenta retirar del personaje.
+- La tecla predeterminada pasa de TAB a F2 para evitar conflicto con la rueda de armas; se puede cambiar en shared/config.lua.
+- No se ejecuta RemoveAllPedWeapons al iniciar: evita borrar armas válidas sin una reconciliación fiable.
+
+
+## Armas (1.1.5 - compatibilidad con launcher/API actual)
+- Equipamiento cambiado a la llamada directa SetCurrentPedWeapon de GTA VI.
+- Ya no requiere Citizen.InvokeNative ni GetHashKey para seleccionar armas.
+- GetCurrentPedWeapon se usa solo como comprobación opcional mediante PointerValueInt.
+- Si la build no expone el lector opcional, el inventario no bloquea la orden de equipar.
+- La selección de manos vacías usa SetCurrentPedWeapon('WEAPON_UNARMED').
+- El callback de munición lee el arma actual cuando el helper está disponible; si no,
+  envía 0 para que el servidor escoja cualquier arma compatible.
+- Basado en CLIENT-API.md, NATIVES.md y PROTOCOL.md de VI:MP. Debe probarse en servidor real.
+
+
+## Actualización 1.1.7 — armas, hotbar y soltar
+
+- El botón Soltar para armas solicita al cliente crear un pickup físico sincronizado con `MakePedDropWeapon`; el inventario del servidor solo descuenta el arma cuando se confirma el proceso.
+- Al recoger el pickup, el evento `weaponPickedUp` vuelve a registrar el arma en el inventario personalizado.
+- Se añadieron WEAPONSPEC compatibles de respaldo para los 33 objetos de categoría Melee del catálogo. Los cuchillos usan el spec de cuchillo y las herramientas contundentes usan el spec de bate como modelo genérico; no todos conservan su modelo visual individual.
+- Las teclas 1–5 usan los espacios 1–5 de la barra superior cuando la interfaz está cerrada.
+- Requiere una build de VI:MP que exponga `MakePedDropWeapon` y los WEAPONSPEC indicados. Si el native no está disponible, el arma no se elimina de la base de datos y se muestra un error.
+
+Instalación: haz copia de seguridad de la carpeta `vimp_inventory`, sustituye la carpeta completa por la de este ZIP y reinicia el recurso. No borres la base de datos SQLite.
